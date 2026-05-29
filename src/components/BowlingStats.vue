@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import gameData from "../data/bowling.json";
 import { computePlayerStats } from "../utils/bowling";
-import type { GameData } from "../utils/bowling";
+import data from "../data";
 
-const stats = computed(() => computePlayerStats(gameData as GameData));
+const stats = computed(() => computePlayerStats(data));
 
 function pct(rate: number): string {
   return (rate * 100).toFixed(1) + "%";
@@ -38,18 +37,6 @@ function pct(rate: number): string {
           </div>
 
           <div class="stat-tile">
-            <div class="stat-label">Strike Rate</div>
-            <div class="stat-value">{{ pct(p.strikeRate) }}</div>
-            <div class="stat-sub">{{ p.strikesMade }} of {{ p.strikeAttempts }} attempts</div>
-          </div>
-
-          <div class="stat-tile">
-            <div class="stat-label">Spare Conv.</div>
-            <div class="stat-value">{{ pct(p.spareConvRate) }}</div>
-            <div class="stat-sub">{{ p.sparesMade }} of {{ p.spareAttempts }} chances</div>
-          </div>
-
-          <div class="stat-tile">
             <div class="stat-label">Split Conv.</div>
             <div class="stat-value" :class="{ muted: p.splitConvRate === null }">
               {{ p.splitConvRate !== null ? pct(p.splitConvRate) : "—" }}
@@ -62,9 +49,39 @@ function pct(rate: number): string {
           </div>
 
           <div class="stat-tile">
+            <div class="stat-label">Strike Rate</div>
+            <div class="stat-value">{{ pct(p.strikeRate) }}</div>
+            <div class="stat-sub">{{ p.strikesMade }} of {{ p.strikeAttempts }} attempts</div>
+          </div>
+
+          <div class="stat-tile">
+            <div class="stat-label">Spare Conv.</div>
+            <div class="stat-value">{{ pct(p.spareConvRate) }}</div>
+            <div class="stat-sub">{{ p.sparesMade }} of {{ p.spareAttempts }} chances</div>
+          </div>
+
+          <div class="stat-tile">
             <div class="stat-label">Gutter Rate</div>
             <div class="stat-value">{{ pct(p.gutterRate) }}</div>
             <div class="stat-sub">of all balls</div>
+          </div>
+
+          <div class="stat-tile">
+            <div class="stat-label">Best 5 Avg</div>
+            <div class="stat-value">{{ p.avgBest5.toFixed(1) }}</div>
+            <div class="stat-sub">top 5 games</div>
+          </div>
+
+          <div class="stat-tile">
+            <div class="stat-label">Best 10 Avg</div>
+            <div class="stat-value">{{ p.avgBest10.toFixed(1) }}</div>
+            <div class="stat-sub">top 10 games</div>
+          </div>
+
+          <div class="stat-tile">
+            <div class="stat-label">Last 5 Avg</div>
+            <div class="stat-value">{{ p.avgLast5.toFixed(1) }}</div>
+            <div class="stat-sub">most recent 5</div>
           </div>
         </div>
       </div>

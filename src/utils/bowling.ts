@@ -133,6 +133,12 @@ export interface PlayerStats {
   gamesPlayed: number;
   avgScore: number;
   maxScore: number;
+  /** Average of the player's best 5 games (0 if no games) */
+  avgBest5: number;
+  /** Average of the player's best 10 games (0 if no games) */
+  avgBest10: number;
+  /** Average of the player's last 5 games (by date/game order) */
+  avgLast5: number;
   /**
    * Strike rate = strikesMade / strikeAttempts.
    * A strike attempt is any ball thrown at a full rack (all 10 pins up):
@@ -169,6 +175,7 @@ export function computePlayerStats(gameData: GameData): PlayerStats[] {
     string,
     {
       scores: number[];
+      gamesList: { score: number; date: string; game: number }[];
       strikesMade: number;
       strikeAttempts: number;
       sparesMade: number;
@@ -186,6 +193,7 @@ export function computePlayerStats(gameData: GameData): PlayerStats[] {
         if (!playerMap.has(entry.Player)) {
           playerMap.set(entry.Player, {
             scores: [],
+            gamesList: [],
             strikesMade: 0,
             strikeAttempts: 0,
             sparesMade: 0,
@@ -199,7 +207,9 @@ export function computePlayerStats(gameData: GameData): PlayerStats[] {
 
         const data = playerMap.get(entry.Player)!;
         const { frames, cumulatives } = computeFrames(entry.Score);
-        data.scores.push(cumulatives[9] ?? 0);
+        const score = cumulatives[9] ?? 0;
+        data.scores.push(score);
+        data.gamesList.push({ score, date: session.Date, game: game.Game });
 
         // ── Frames 1–9 ────────────────────────────────────────────────────
         for (let i = 0; i < 9 && i < frames.length; i++) {
@@ -292,11 +302,32 @@ export function computePlayerStats(gameData: GameData): PlayerStats[] {
   for (const [name, data] of playerMap) {
     const gamesPlayed = data.scores.length;
     const totalScore = data.scores.reduce((s, v) => s + v, 0);
+
+    // Best X averages
+    const bestScoresDesc = [...data.scores].sort((a, b) => b - a);
+    const take = (arr: number[], n: number) => arr.slice(0, n);
+    const avg = (arr: number[]) =>
+      arr.length > 0 ? arr.reduce((s, v) => s + v, 0) / arr.length : 0;
+
+    const avgBest5 = avg(take(bestScoresDesc, 5));
+    const avgBest10 = avg(take(bestScoresDesc, 10));
+
+    // Last 5 by date and game order
+    const byDate = [...data.gamesList].sort((a, b) => {
+      if (a.date === b.date) return a.game - b.game;
+      return a.date < b.date ? -1 : 1;
+    });
+    const last5 = byDate.slice(-5).map((g) => g.score);
+    const avgLast5 = avg(last5);
+
     result.push({
       name,
       gamesPlayed,
       avgScore: gamesPlayed > 0 ? totalScore / gamesPlayed : 0,
       maxScore: gamesPlayed > 0 ? Math.max(...data.scores) : 0,
+      avgBest5,
+      avgBest10,
+      avgLast5,
       strikeRate: data.strikeAttempts > 0 ? data.strikesMade / data.strikeAttempts : 0,
       strikesMade: data.strikesMade,
       strikeAttempts: data.strikeAttempts,

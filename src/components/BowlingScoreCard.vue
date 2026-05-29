@@ -1,30 +1,83 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import gameData from "../data/bowling.json";
+import { computed, ref } from "vue";
 import { computeFrames } from "../utils/bowling";
-import type { GameData } from "../utils/bowling";
+import data from "../data";
 
-// ─── Computed data ────────────────────────────────────────────────────────────
-
-const sessions = computed(() =>
-  [...(gameData as GameData).Games]
-    .sort((a, b) => (a.Date > b.Date ? -1 : 1))
-    .map((session) => ({
-      date: session.Date,
-      games: session.Games.map((game) => ({
-        name: `Game ${game.Game}`,
-        players: game.Scores.map((e) => ({
-          name: e.Player,
-          ...computeFrames(e.Score),
-        })),
+const sessions = computed(() => {
+  return data.Games.map((session) => ({
+    date: session.Date,
+    games: session.Games.map((game) => ({
+      name: `Game ${game.Game}`,
+      players: game.Scores.map((e) => ({
+        name: e.Player,
+        ...computeFrames(e.Score),
       })),
     })),
-);
+  }));
+});
+
+// Player filter state: empty => show all players
+const selectedPlayers = ref<string[]>([]);
+
+// Unique player list across all sessions
+const players = computed(() => {
+  const set = new Set<string>();
+  for (const s of sessions.value) {
+    for (const g of s.games) {
+      for (const p of g.players) set.add(p.name);
+    }
+  }
+  return Array.from(set).sort();
+});
+
+// Filter sessions by selected players; if none selected, return all sessions
+const filteredSessions = computed(() => {
+  if (selectedPlayers.value.length === 0) return sessions.value;
+  const sel = new Set(selectedPlayers.value);
+  return sessions.value
+    .map((s) => ({
+      ...s,
+      games: s.games
+        .map((g) => ({ ...g, players: g.players.filter((p) => sel.has(p.name)) }))
+        .filter((g) => g.players.length > 0),
+    }))
+    .filter((s) => s.games.length > 0);
+});
+
+function togglePlayer(name: string) {
+  const idx = selectedPlayers.value.indexOf(name);
+  if (idx === -1) selectedPlayers.value.push(name);
+  else selectedPlayers.value.splice(idx, 1);
+}
+
+function clearSelection() {
+  selectedPlayers.value = [];
+}
 </script>
 
 <template>
   <div class="sessions">
-    <section v-for="session in sessions" :key="session.date" class="session">
+    <div class="player-pills">
+      <button
+        class="pill all-pill"
+        :class="{ active: selectedPlayers.length === 0 }"
+        @click="clearSelection"
+      >
+        All
+      </button>
+
+      <button
+        v-for="p in players"
+        :key="p"
+        class="pill"
+        :class="{ active: selectedPlayers.includes(p) }"
+        @click="togglePlayer(p)"
+      >
+        {{ p }}
+      </button>
+    </div>
+
+    <section v-for="session in filteredSessions" :key="session.date" class="session">
       <h2 class="session-date">{{ session.date }}</h2>
 
       <div class="games">
@@ -90,6 +143,54 @@ const sessions = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 2.5rem;
+}
+
+.player-pills {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pill {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.pill:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+
+.pill.active {
+  background: #bf2d2d;
+  border-color: #bf2d2d;
+  color: #fff;
+}
+
+.all-pill {
+  background: transparent;
+  border-style: dashed;
+}
+
+@media (max-width: 600px) {
+  .player-pills {
+    gap: 0.4rem;
+  }
+  .pill {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+  }
 }
 
 .session-date {
@@ -256,7 +357,7 @@ const sessions = computed(() =>
   box-sizing: border-box;
 }
 
-/* ── Mobile ──────────────────────────────────────────────────────────────── */
+/* ── Mobile ─────────────────────────────────────────────────────────────── */
 
 @media (max-width: 600px) {
   .th-game,
